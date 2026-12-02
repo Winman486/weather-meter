@@ -8,6 +8,8 @@ Vista / Windows 7 Sidebar gadget. Current weather, forecast flyout, sun/moon, or
 
 Not the built-in Windows weather gadget.
 
+![Weather Meter on Windows Vista](screenshot.png)
+
 ## Fixes
 
 - Dead World Weather Online / AddGadgets.com APIs replaced with **OpenWeatherMap 2.5** (default), One Call 3.0, and **wttr.in**
