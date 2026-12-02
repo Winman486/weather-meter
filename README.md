@@ -6,8 +6,6 @@ Vista / Windows 7 Sidebar gadget. Current weather, forecast flyout, sun/moon, or
 
 **This fix:** written with **AI (Grok in Cursor)** in 2026 for Winman486. The old weather servers are dead; this talks to live ones instead.
 
-Not the built-in Windows weather gadget.
-
 ![Weather Meter on Windows Vista](screenshot.png)
 
 ## Fixes
@@ -15,7 +13,6 @@ Not the built-in Windows weather gadget.
 - Dead World Weather Online / AddGadgets.com APIs replaced with **OpenWeatherMap 2.5** (default), One Call 3.0, and **wttr.in**
 - Locked to IE7 mode so the original face, VML, and Sidebar wrench still work on Vista
 - Facebook / Twitter / PayPal chrome removed
-- US defaults: °F, mph, miles, inHg
 - Search and weather requests are async, 8 second timeout
 
 ## Install
