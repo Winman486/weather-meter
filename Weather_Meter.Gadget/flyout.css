@@ -1,0 +1,14 @@
+body
+{
+	width: 400px;
+	height: 400px;
+	font-family: Segoe UI;
+	font-size: 12px;
+	background: #000000;
+	margin: 5px 10px;
+	overflow: auto;
+}
+#hr1{border-bottom: 1px solid #457081;}
+A:link {TEXT-DECORATION: underline}
+A:visited {TEXT-DECORATION: underline}
+A:hover {TEXT-DECORATION: underline}
