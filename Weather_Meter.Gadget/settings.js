@@ -26,9 +26,9 @@ function showCity(query) {
   }
   var src = (weatherSource && weatherSource.value) ? weatherSource.value : "owm-free";
   var key = (apiKey && apiKey.value) ? apiKey.value : "";
-  var url, proto = "http://";
-  try { if (System.Gadget.document.parentWindow.radarHttpsOk) proto = "https://"; } catch (eP) {}
-  if ((src == "owm-free" || src == "owm-onecall") && key) {
+  var url, proto = "http://", owmSearch = (src == "owm-free" || src == "owm-onecall") && key;
+  try { proto = System.Gadget.document.parentWindow.wxProtoFor(owmSearch ? "api.openweathermap.org" : "wttr.in"); } catch (eP) {}
+  if (owmSearch) {
     url = proto + "api.openweathermap.org/geo/1.0/direct?q=" + encodeURIComponent(userInput) + "&limit=8&appid=" + encodeURIComponent(key);
   } else {
     url = proto + "wttr.in/" + encodeURIComponent(userInput) + "?format=j1";

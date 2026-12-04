@@ -51,26 +51,41 @@ by map position:
     Worldwide (OpenWeatherMap) - free key, current frame only
 Without TLS 1.2, Auto uses NOAA in the US and RainViewer elsewhere.
 
-Advanced features need TLS 1.2. At startup the gadget makes one HTTPS
-test request (tile.openstreetmap.org) and remembers the answer until
-Sidebar restarts. If it works: weather and search use HTTPS, the radar
-map is OpenStreetMap, and the Canada / Germany / Japan radars are
-available. If not, everything stays plain HTTP and the radar map is
-Natural Earth coastlines and borders (built in) plus US county lines.
+Advanced features need TLS 1.2. At startup the gadget makes one quick
+round of HTTPS checks (OpenStreetMap, ECCC, DWD, JMA) and remembers the
+answers until Sidebar restarts. Weather and search use HTTPS when the PC
+has TLS 1.2; if a weather server's HTTPS fails, that server goes back to
+HTTP automatically. The radar map is OpenStreetMap only if OpenStreetMap
+answered, else built-in Natural Earth outlines plus US county lines.
+Canada / Germany / Japan radar are offered only if their server answered.
 
-Sidebar uses Internet Explorer's networking (WinINet), so turn TLS 1.2
-on for Windows and for IE, then restart Sidebar:
-  Vista SP2 / Server 2008 SP2: install KB4019276 (TLS 1.1/1.2 for
-    Server 2008 SP2; Vista SP2 takes the same package). Then set
-    HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\
-    Protocols\TLS 1.2\Client  DisabledByDefault=0, Enabled=1 (DWORD).
+Turn on TLS 1.2 (quick way), with the files that ship with each release:
+  Enable-TLS12.reg - double-click, Yes, then restart Sidebar (right-click
+    the Sidebar -> Close Sidebar, then start Windows Sidebar again).
+  Enable-TLS12.cmd - right-click -> Run as administrator. Sets the same
+    values, checks for KB4019276 on Vista / Server 2008, and restarts
+    Sidebar. "Enable-TLS12.cmd /undo" puts IE back to TLS 1.0 only.
+Both set IE's SecureProtocols to 0xA80 (TLS 1.0 + 1.1 + 1.2) for your
+user and as the default, and turn on the TLS 1.1 / 1.2 client in
+SChannel. Your user's IE setting is the one Sidebar uses; on Vista it is
+usually TLS 1.0 only even after the TLS 1.2 update.
+By hand: Internet Options -> Advanced -> Use TLS 1.1 and Use TLS 1.2.
+
+Windows updates:
+  Vista SP2 / Server 2008 SP2: KB4019276 (TLS 1.1/1.2 for Server 2008
+    SP2; Vista SP2 takes the same package). Install, reboot, then run
+    Enable-TLS12.
   Windows 7 SP1 / Server 2008 R2 SP1: TLS 1.2 is built in; no update
-    needed for the gadget. IE11 has it on. KB3140245 (WinHTTP
-    DefaultSecureProtocols) is only for other WinHTTP programs.
-  IE: Internet Options -> Advanced -> Use TLS 1.2, or set
-    HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings
-    SecureProtocols = 0xA80 (DWORD).
+    needed for the gadget. KB3140245 (WinHTTP DefaultSecureProtocols) is
+    only for other WinHTTP programs.
   Keep root certificates current through Windows Update.
+
+On Vista, TLS 1.2 lacks newer cipher suites some servers require. Tested
+December 2026: JMA, RainViewer, Iowa Environmental Mesonet and
+api.weather.gov work over HTTPS; OpenStreetMap, ECCC, DWD and wttr.in
+still refuse Vista. So on Vista the map stays on the outlines, Canada
+falls back to NOAA / RainViewer, Germany to RainViewer, and wttr.in
+stays on HTTP. Windows 7 should reach more of them.
 
 Radar data: NOAA / Iowa Environmental Mesonet, Environment and Climate
 Change Canada, Deutscher Wetterdienst, Japan Meteorological Agency,

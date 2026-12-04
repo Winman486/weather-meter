@@ -127,6 +127,11 @@ function showHourlyParts(on) {
   var ids = ["link", "forecastDate", "hr1", "forecast0", "forecast1", "forecast2", "forecast3", "forecast4", "forecast5", "forecast6", "forecast7"];
   for (var i = 0; i < ids.length; i++) { try { O(ids[i]).style.display = on ? "" : "none"; } catch (e) {} }
   O("radarPanel").style.display = on ? "none" : "block";
+  // the <br> after #link belongs to the hourly view
+  var br = O("link") ? O("link").nextSibling : null;
+  while (br && br.nodeType != 1) br = br.nextSibling;
+  if (br && br.tagName == "BR") br.style.display = on ? "" : "none";
+  document.body.style.overflow = on ? "auto" : "hidden";
 }
 
 // Big radar: same sources and loop as the docked radar, in a larger box (wider area at the same zoom).
@@ -137,7 +142,7 @@ function showRadarPanel(pw) {
   var box = O("radarBig");
   box.style.width = W + "px"; box.style.height = H + "px";
   document.body.style.width = (W + 20) + "px";
-  document.body.style.height = (H + Math.round(80 * rs)) + "px";
+  document.body.style.height = (H + Math.round(105 * rs)) + "px";   // title, bar, time, two credit lines
   document.body.style.backgroundColor = "#000000";
   document.body.style.color = "#ffffff";
   document.body.style.fontFamily = "Segoe UI";
@@ -161,7 +166,7 @@ function showRadarPanel(pw) {
     source: pw.radarSource, place: pw.wName || "", loop: (pw.radarLoop == "1"), key: pw.apiKey, shiftMs: pw.locShiftMs || 0,
     fmt: function (dt) { return pw.fmtClock(dt); }, color: "#87CEFA", tag: "Radar", dot: 4, barH: Math.round(10 * rs),
     onpick: function (pick, https) {
-      var past = (pick == "rainviewer" || pick == "eccc" || pick == "owm") ? "<br>No radar forecast for this source (past radar only)." : "";
+      var past = (pick == "owm") ? "<br>Current radar only for this source (no loop)." : ((pick == "rainviewer" || pick == "eccc") ? "<br>No radar forecast for this source (past radar only)." : "");
       O("radarCredit").innerHTML = "Radar: " + radarSourceName(pick) + "<br>" + radarMapCredit(https, lat, lon) + past;
     }
   };

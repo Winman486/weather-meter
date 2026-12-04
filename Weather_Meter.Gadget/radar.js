@@ -53,19 +53,29 @@ function radarCountry(place) {  // country from the saved location name, e.g. "T
   if (/united states|usa|\(us\)/.test(p)) return "us";
   return "";
 }
+// HTTPS is checked per host: TLS 1.2 on Vista lacks the newer cipher suites some servers
+// require, so one host can work while another fails on the same PC.
+var radarTls = {};
+var RADAR_TLS_PROBE = {
+  osm:  "https://tile.openstreetmap.org/0/0/0.png",
+  eccc: "https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&request=GetCapabilities&layer=RADAR_1KM_RRAI",
+  dwd:  "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.1.1&request=GetMap&layers=dwd:Niederschlagsradar&styles=&srs=EPSG:3857&bbox=0,6000000,100000,6100000&width=1&height=1&format=image/png",
+  jma:  "https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N1.json"
+};
 function radarPick(src, key, lat, lon, https, place) {
+  function tls(s) { return !!radarTls[s]; }
   if (src == "owm" && key) return "owm";
   if (src == "noaa" || src == "rainviewer") return src;
-  if (RADAR_NEEDS_TLS[src] && https) return src;
+  if (RADAR_NEEDS_TLS[src] && tls(src)) return src;
   var c = radarCountry(place);
   if (c == "us") return "noaa";
-  if (c == "ca") return https ? "eccc" : (radarInConus(lat, lon) ? "noaa" : "rainviewer");
-  if (c == "de") return https ? "dwd" : "rainviewer";
-  if (c == "jp") return https ? "jma" : "rainviewer";
+  if (c == "ca") return tls("eccc") ? "eccc" : (radarInConus(lat, lon) ? "noaa" : "rainviewer");
+  if (c == "de") return tls("dwd") ? "dwd" : "rainviewer";
+  if (c == "jp") return tls("jma") ? "jma" : "rainviewer";
   if (radarInConus(lat, lon)) return "noaa";
-  if (https && radarInCanada(lat, lon)) return "eccc";
-  if (https && radarInGermany(lat, lon)) return "dwd";
-  if (https && radarInJapan(lat, lon)) return "jma";
+  if (tls("eccc") && radarInCanada(lat, lon)) return "eccc";
+  if (tls("dwd") && radarInGermany(lat, lon)) return "dwd";
+  if (tls("jma") && radarInJapan(lat, lon)) return "jma";
   return "rainviewer";
 }
 function radarSourceName(pick) {
@@ -98,8 +108,24 @@ function radarTileY(lat, z) {
 // One quick HTTPS request through Windows' own web stack decides whether advanced features are on.
 function radarProbeHttps(cb) {
   if (radarHttpsOk !== null) { cb(radarHttpsOk); return; }
-  radarGet("https://tile.openstreetmap.org/0/0/0.png", function (ok) { radarHttpsOk = ok; cb(ok); }, 6000);
+  if (radarProbeWait) { radarProbeWait.push(cb); return; }
+  radarProbeWait = [cb];
+  // One parallel round per Sidebar session. Any HTTP status means the TLS handshake worked;
+  // 0 or a WinINet 12xxx code means it did not.
+  var left = 0, k;
+  for (k in RADAR_TLS_PROBE) left++;
+  function one(name) {
+    radarGet(RADAR_TLS_PROBE[name], function (ok, txt, st) {
+      radarTls[name] = (st >= 100 && st < 600);
+      if (--left > 0) return;
+      radarHttpsOk = !!(radarTls.osm || radarTls.eccc || radarTls.dwd || radarTls.jma);
+      var w = radarProbeWait; radarProbeWait = null;
+      for (var i = 0; i < w.length; i++) w[i](radarHttpsOk);
+    }, 6000);
+  }
+  for (k in RADAR_TLS_PROBE) one(k);
 }
+var radarProbeWait = null;
 var radarWorldWait = null;
 function radarNeedWorld(cb) {
   if (window.WORLD_LINES) { cb(); return; }
@@ -164,8 +190,9 @@ RadarView.prototype.stop = function () { this.gen++; clearTimeout(this.timer); c
 RadarView.prototype.draw = function () {
   this.stop();
   var self = this, gen = this.gen, o = this.o;
-  radarProbeHttps(function (https) {
+  radarProbeHttps(function () {
     if (gen != self.gen) return;
+    var https = !!radarTls.osm;   // the street map needs OpenStreetMap's HTTPS; otherwise built-in outlines
     self.https = https;
     var pick = radarPick(o.source, o.key, o.lat, o.lon, https, o.place);
     var z = o.z;
