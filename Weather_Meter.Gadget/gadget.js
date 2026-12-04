@@ -1002,7 +1002,7 @@ function drawRadar(force) {
   if (viewMode != "2") return;
   if (radarLat == null || isNaN(radarLat) || radarLon == null || isNaN(radarLon)) return;
   var W = Math.round(118 * size), Hh = Math.round(136 * size);
-  var z = parseInt(radarZoom, 10); if (isNaN(z) || z < 4 || z > 9) z = 7;
+  var z = parseInt(radarZoom, 10); if (z == 8) z = 9; if (isNaN(z) || z < 4 || z > 10) z = 7;
   var key = [radarLat, radarLon, z, W, Hh, radarSource, radarLoop, apiKey ? 1 : 0, locShiftMs].join("|");
   if (!force && key == radarKey) return;
   radarKey = key;

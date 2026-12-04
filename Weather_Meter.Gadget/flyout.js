@@ -162,7 +162,7 @@ function showRadarPanel(pw) {
     radarHttpsOk = pw.radarHttpsOk;
     try { for (var t in pw.radarTls) radarTls[t] = pw.radarTls[t]; } catch (eT) {}   // per-server HTTPS results from the gadget's startup check
   }
-  var z = parseInt(pw.radarZoom, 10); if (isNaN(z) || z < 4 || z > 9) z = 7;
+  var z = parseInt(pw.radarZoom, 10); if (z == 8) z = 9; if (isNaN(z) || z < 4 || z > 10) z = 7;
   if (!flyRadar) flyRadar = new RadarView("f", {});
   flyRadar.o = {
     box: box, label: O("radarTime"), bar: O("radarBar"), W: W, H: H, z: z, lat: lat, lon: lon,

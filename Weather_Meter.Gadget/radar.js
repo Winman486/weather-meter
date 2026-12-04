@@ -13,6 +13,8 @@ var RADAR_IEM = "http://mesonet.agron.iastate.edu/";
 // NOAA radar (via Iowa Environmental Mesonet) and RainViewer: plain HTTP, or HTTPS when the startup check says it works.
 function radarIem() { return (radarTls.iem ? "https://" : "http://") + "mesonet.agron.iastate.edu/"; }
 function radarRvProto() { return radarTls.rainviewer ? "https:" : "http:"; }
+// Highest zoom a tile source serves; closer settings stretch its tiles over the map.
+var RADAR_MAX_Z = { rainviewer: 7, jma: 10 };
 var radarHttpsOk = null;
 var radarVml = !!document.namespaces;
 
@@ -201,7 +203,6 @@ RadarView.prototype.draw = function () {
     self.https = https;
     var pick = radarPick(o.source, o.key, o.lat, o.lon, https, o.place);
     var z = o.z;
-    if (pick == "rainviewer" && z > 7) z = 7;   // RainViewer serves zoom 7 at most
     self.pick = pick; self.z = z;
     if (o.onpick) o.onpick(pick, https);
     var go = function () { if (gen == self.gen) self.loadFrames(gen); };
@@ -316,14 +317,21 @@ RadarView.prototype.build = function (gen, frames) {
   var o = this.o, z = this.z, W = o.W, H = o.H, box = o.box;
   var n = Math.pow(2, z);
   var left = Math.round(radarTileX(o.lon, z) * 256 - W / 2), top = Math.round(radarTileY(o.lat, z) * 256 - H / 2);
-  var tiles = [];
-  for (var ty = Math.floor(top / 256); ty <= Math.floor((top + H - 1) / 256); ty++) {
-    if (ty < 0 || ty >= n) continue;
-    for (var tx = Math.floor(left / 256); tx <= Math.floor((left + W - 1) / 256); tx++) {
-      tiles.push({ x: ((tx % n) + n) % n, y: ty, pos: "position:absolute;left:" + (tx * 256 - left) + "px;top:" + (ty * 256 - top) + "px;width:256px;height:256px;" });
+  // Tiles covering the box at zoom zz; when zz < z (a source with a lower top zoom) each tile is stretched 2^(z-zz) times.
+  function tileSet(zz) {
+    var k = Math.pow(2, z - zz), s = 256 * k, nn = Math.pow(2, zz), out = [];
+    var smooth = (k > 1) ? "-ms-interpolation-mode:bicubic;" : "";
+    for (var ty = Math.floor(top / s); ty <= Math.floor((top + H - 1) / s); ty++) {
+      if (ty < 0 || ty >= nn) continue;
+      for (var tx = Math.floor(left / s); tx <= Math.floor((left + W - 1) / s); tx++) {
+        out.push({ z: zz, x: ((tx % nn) + nn) % nn, y: ty, pos: "position:absolute;left:" + (tx * s - left) + "px;top:" + (ty * s - top) + "px;width:" + s + "px;height:" + s + "px;" + smooth });
+      }
     }
+    return out;
   }
-  function u(t, tl) { return t.replace("{z}", z).replace("{x}", tl.x).replace("{y}", tl.y); }
+  var tiles = tileSet(z);
+  var rz = Math.min(z, RADAR_MAX_Z[this.pick] || z), rtiles = (rz == z) ? tiles : tileSet(rz);
+  function u(t, tl) { return t.replace("{z}", tl.z).replace("{x}", tl.x).replace("{y}", tl.y); }
   var R = 20037508.342789244, res = 2 * R / (256 * n);
   var bbox = [(left * res - R).toFixed(1), (R - (top + H) * res).toFixed(1), ((left + W) * res - R).toFixed(1), (R - top * res).toFixed(1)].join(",");
   var whole = "position:absolute;left:0px;top:0px;width:" + W + "px;height:" + H + "px;";
@@ -344,7 +352,7 @@ RadarView.prototype.build = function (gen, frames) {
   for (var f2 = 0; f2 < frames.length; f2++) {
     html.push("<div id=\"rf" + this.id + f2 + "\" style=\"position:absolute;left:0px;top:0px;width:" + W + "px;height:" + H + "px;overflow:hidden;display:" + (f2 == nowIdx ? "block" : "none") + ";\">");
     if (frames[f2].wms) html.push("<img galleryimg=\"no\" src=\"" + frames[f2].wms.replace("{bbox}", bbox).replace("{w}", W).replace("{h}", H) + "\" style=\"" + whole + "\"" + cb + ">");
-    else for (var j = 0; j < tiles.length; j++) html.push("<img galleryimg=\"no\" src=\"" + u(frames[f2].url, tiles[j]) + "\" style=\"" + tiles[j].pos + "\"" + cb + ">");
+    else for (var j = 0; j < rtiles.length; j++) html.push("<img galleryimg=\"no\" src=\"" + u(frames[f2].url, rtiles[j]) + "\" style=\"" + rtiles[j].pos + "\"" + cb + ">");
     html.push("</div>");
   }
   var dot = o.dot || 3;
@@ -352,7 +360,7 @@ RadarView.prototype.build = function (gen, frames) {
   if (!frames.length) html.push("<div style=\"position:absolute;left:4px;top:4px;color:#900;font-size:11px;\">Radar not available</div>");
   this.frames = frames; this.idx = nowIdx; this.started = false;
   this.pending = 0;
-  for (var pf = 0; pf < frames.length; pf++) this.pending += frames[pf].wms ? 1 : tiles.length;
+  for (var pf = 0; pf < frames.length; pf++) this.pending += frames[pf].wms ? 1 : rtiles.length;
   box.innerHTML = html.join("");
   this.doc = box.ownerDocument || box.document;
   this.drawBar();
