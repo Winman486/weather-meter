@@ -52,7 +52,7 @@ Plain HTTP always works, even on a stock Vista. When the gadget starts, it makes
 Two files ship with each release. Both do the same thing:
 
 - **`Enable-TLS12.reg`**: double-click it, then choose **Yes**. Then restart Sidebar: right-click the Sidebar → **Close Sidebar**, then start **Windows Sidebar** from the Start menu. Signing out and back in also works.
-- **`Enable-TLS12.cmd`**: right-click → **Run as administrator**. It sets the same values, checks for KB4019276 on Vista / Server 2008, turns on Second System's modern TLS for Sidebar if Second System is installed (see below), and restarts Sidebar for you. Run it normally (not as admin) to set only your own user's setting. `Enable-TLS12.cmd /undo` puts your IE setting back to TLS 1.0 only.
+- **`Enable-TLS12.cmd`**: right-click → **Run as administrator**. It sets the same values, checks for KB4019276 on Vista / Server 2008, turns on Second System's modern TLS for Sidebar if Second System is installed on Vista / Server 2008 (see below), and restarts Sidebar for you. Run it normally (not as admin) to set only your own user's setting. `Enable-TLS12.cmd /undo` puts your IE setting back to TLS 1.0 only.
 
 Both set:
 
@@ -97,6 +97,8 @@ Vista's built-in TLS 1.2 (from KB4019276) offers only older cipher suites: RSA k
 On a stock Vista, the gadget handles this by itself: the radar map stays on the built-in outlines, Canada falls back to NOAA or RainViewer, Germany falls back to RainViewer, and wttr.in stays on HTTP. Windows 7 has more cipher suites, so more of these should work there.
 
 **With Second System installed** (an extended kernel for Vista), everything above works. Second System includes a modern TLS stack (mbedTLS), but its installer sets Sidebar to "Passive", so Sidebar doesn't get it. When `Enable-TLS12.cmd` finds Second System, it adds a small Second System config, `SidebarTLS`, that gives Sidebar only the loader hook and the TLS redirect (`ntdll.dll` → `ntdlx.dll`, `secur32.dll` → `p_sec32.dll`). Nothing else changes; the full Second System config breaks Sidebar's gadgets. `Enable-TLS12.cmd /undo` sets Sidebar back to Passive.
+
+**Windows 7 / Server 2008 R2** keep Windows' own TLS for Sidebar. Their TLS 1.2 stack is newer than Vista's, so `Enable-TLS12.cmd` doesn't give Sidebar Second System's TLS there, even when Second System is installed. If an older copy of the script set Sidebar to `SidebarTLS` on Windows 7, it puts it back to Passive. The gadget checks each server at startup, so it uses HTTPS wherever Windows 7 can reach it and HTTP for the rest.
 
 ## Install
 

@@ -64,8 +64,8 @@ Turn on TLS 1.2 (quick way), with the files that ship with each release:
     the Sidebar -> Close Sidebar, then start Windows Sidebar again).
   Enable-TLS12.cmd - right-click -> Run as administrator. Sets the same
     values, checks for KB4019276 on Vista / Server 2008, turns on
-    Second System's modern TLS for Sidebar if it is installed, and
-    restarts Sidebar. "Enable-TLS12.cmd /undo" puts IE back to TLS 1.0 only.
+    Second System's modern TLS for Sidebar if it is installed (Vista /
+    Server 2008 only), and restarts Sidebar. "Enable-TLS12.cmd /undo" puts IE back to TLS 1.0 only.
 Both set IE's SecureProtocols to 0xA80 (TLS 1.0 + 1.1 + 1.2) for your
 user and as the default, and turn on the TLS 1.1 / 1.2 client in
 SChannel. Your user's IE setting is the one Sidebar uses; on Vista it is
@@ -95,6 +95,13 @@ modern TLS (ntdll.dll -> ntdlx.dll, secur32.dll -> p_sec32.dll).
 Second System's own installer sets Sidebar to "Passive", and its full
 config breaks Sidebar's gadgets. "Enable-TLS12.cmd /undo" sets Sidebar
 back to Passive.
+
+Windows 7 / Server 2008 R2: Sidebar always uses Windows' own TLS. Its
+TLS 1.2 is newer than Vista's, so Enable-TLS12.cmd does not give Sidebar
+Second System's TLS there, even if Second System is installed (and puts
+Sidebar back to Passive if an older copy of the script set SidebarTLS).
+The gadget checks each server at startup, so it uses HTTPS wherever
+Windows 7 can reach it and HTTP for the rest.
 
 Radar data: NOAA / Iowa Environmental Mesonet, Environment and Climate
 Change Canada, Deutscher Wetterdienst, Japan Meteorological Agency,

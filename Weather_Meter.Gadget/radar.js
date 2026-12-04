@@ -10,6 +10,9 @@
 // Keep this file ASCII.
 var RADAR_VIEWS = {};
 var RADAR_IEM = "http://mesonet.agron.iastate.edu/";
+// NOAA radar (via Iowa Environmental Mesonet) and RainViewer: plain HTTP, or HTTPS when the startup check says it works.
+function radarIem() { return (radarTls.iem ? "https://" : "http://") + "mesonet.agron.iastate.edu/"; }
+function radarRvProto() { return radarTls.rainviewer ? "https:" : "http:"; }
 var radarHttpsOk = null;
 var radarVml = !!document.namespaces;
 
@@ -60,7 +63,9 @@ var RADAR_TLS_PROBE = {
   osm:  "https://tile.openstreetmap.org/0/0/0.png",
   eccc: "https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&request=GetCapabilities&layer=RADAR_1KM_RRAI",
   dwd:  "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.1.1&request=GetMap&layers=dwd:Niederschlagsradar&styles=&srs=EPSG:3857&bbox=0,6000000,100000,6100000&width=1&height=1&format=image/png",
-  jma:  "https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N1.json"
+  jma:  "https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N1.json",
+  iem:  "https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json",
+  rainviewer: "https://api.rainviewer.com/public/weather-maps.json"
 };
 function radarPick(src, key, lat, lon, https, place) {
   function tls(s) { return !!radarTls[s]; }
@@ -211,11 +216,11 @@ RadarView.prototype.loadFrames = function (gen) {
     return;
   }
   if (pick == "rainviewer") {
-    radarGet("http://api.rainviewer.com/public/weather-maps.json?t=" + stamp, function (ok, txt) {
+    radarGet(radarRvProto() + "//api.rainviewer.com/public/weather-maps.json?t=" + stamp, function (ok, txt) {
       if (gen != self.gen) return;
       var j = ok ? radarJSON(txt) : null, frames = [];
       var past = (j && j.radar && j.radar.past) ? j.radar.past : [];
-      var host = String((j && j.host) || "http://tilecache.rainviewer.com").replace(/^https:/, "http:");
+      var host = String((j && j.host) || "https://tilecache.rainviewer.com").replace(/^https?:/, radarRvProto());
       if (past.length) {
         var last = past[past.length - 1].time;
         for (var i = 0; i < past.length; i++) {
@@ -279,7 +284,7 @@ RadarView.prototype.loadFrames = function (gen) {
     return;
   }
   // NOAA via IEM
-  var tile = RADAR_IEM + "cache/tile.py/1.0.0/";
+  var tile = radarIem() + "cache/tile.py/1.0.0/";
   if (!o.loop) { this.build(gen, [{ url: tile + "nexrad-n0q-900913/{z}/{x}/{y}.png?t=" + stamp, t: new Date(), kind: "now" }]); return; }
   var nowInfo = null, hrrrInfo = null, waiting = 2;
   var done = function () {
@@ -303,8 +308,8 @@ RadarView.prototype.loadFrames = function (gen) {
     }
     self.build(gen, frames);
   };
-  radarGet(RADAR_IEM + "data/gis/images/4326/USCOMP/n0q_0.json?t=" + stamp, function (ok, txt) { if (ok) nowInfo = radarJSON(txt); done(); });
-  radarGet(RADAR_IEM + "data/gis/images/4326/hrrr/refd_0000.json?t=" + stamp, function (ok, txt) { if (ok) hrrrInfo = radarJSON(txt); done(); });
+  radarGet(radarIem() + "data/gis/images/4326/USCOMP/n0q_0.json?t=" + stamp, function (ok, txt) { if (ok) nowInfo = radarJSON(txt); done(); });
+  radarGet(radarIem() + "data/gis/images/4326/hrrr/refd_0000.json?t=" + stamp, function (ok, txt) { if (ok) hrrrInfo = radarJSON(txt); done(); });
 };
 RadarView.prototype.build = function (gen, frames) {
   if (gen != this.gen) return;
@@ -329,7 +334,7 @@ RadarView.prototype.build = function (gen, frames) {
     if (this.https) {
       html.push("<img galleryimg=\"no\" src=\"" + u("https://tile.openstreetmap.org/{z}/{x}/{y}.png", tiles[i]) + "\" style=\"" + tiles[i].pos + "\"" + hide + ">");
     } else if (z >= 6 && radarInConus(o.lat, o.lon)) {
-      html.push("<img galleryimg=\"no\" src=\"" + u(RADAR_IEM + "c/tile.py/1.0.0/uscounties/{z}/{x}/{y}.png", tiles[i]) + "\" style=\"" + tiles[i].pos + "\"" + hide + ">");
+      html.push("<img galleryimg=\"no\" src=\"" + u(radarIem() + "c/tile.py/1.0.0/uscounties/{z}/{x}/{y}.png", tiles[i]) + "\" style=\"" + tiles[i].pos + "\"" + hide + ">");
     }
   }
   if (!this.https) html.push(radarWorldShape(z, left, top, W, H, ["c", "b", "p"]));
