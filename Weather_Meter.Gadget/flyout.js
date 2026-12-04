@@ -158,7 +158,10 @@ function showRadarPanel(pw) {
     O("radarTime").innerHTML = ""; O("radarCredit").innerHTML = ""; O("radarBar").innerHTML = "";
     return;
   }
-  if (pw.radarHttpsOk !== null && pw.radarHttpsOk !== undefined) radarHttpsOk = pw.radarHttpsOk;
+  if (pw.radarHttpsOk !== null && pw.radarHttpsOk !== undefined) {
+    radarHttpsOk = pw.radarHttpsOk;
+    try { for (var t in pw.radarTls) radarTls[t] = pw.radarTls[t]; } catch (eT) {}   // per-server HTTPS results from the gadget's startup check
+  }
   var z = parseInt(pw.radarZoom, 10); if (isNaN(z) || z < 4 || z > 9) z = 7;
   if (!flyRadar) flyRadar = new RadarView("f", {});
   flyRadar.o = {

@@ -12,9 +12,13 @@ rem Values: SecureProtocols 0xA80 = TLS 1.0 + TLS 1.1 + TLS 1.2 (SSL 3.0 off).
 set "IEKEY=HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings"
 set "SCH=HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols"
 
+set "SSKEY=HKCU\Software\LSC\SecondSystem"
+set "SBEXE=%ProgramFiles%\Windows Sidebar\sidebar.exe"
+
 if /i "%~1"=="/undo" (
   reg add "%IEKEY%" /v SecureProtocols /t REG_DWORD /d 0x80 /f >nul
   echo This user's Internet Explorer is back to TLS 1.0 only.
+  reg query "%SSKEY%" >nul 2>&1 && reg add "%SSKEY%" /v "%SBEXE%" /t REG_SZ /d Passive /f >nul && echo Second System: Sidebar is back to Passive.
   goto restart
 )
 
@@ -34,7 +38,7 @@ net session >nul 2>&1
 if errorlevel 1 (
   echo [--] Not running as administrator: skipped the machine-wide settings.
   echo      On Vista / Server 2008, right-click this file and choose "Run as administrator" once.
-  goto check
+  goto secondsystem
 )
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Internet Settings" /v SecureProtocols /t REG_DWORD /d 0xa80 /f >nul && echo [ok] Internet Explorer default for new users: TLS 1.0, 1.1 and 1.2
 for %%p in ("TLS 1.1" "TLS 1.2") do (
@@ -42,6 +46,19 @@ for %%p in ("TLS 1.1" "TLS 1.2") do (
   reg add "%SCH%\%%~p\Client" /v Enabled /t REG_DWORD /d 1 /f >nul
   echo [ok] Windows SChannel: %%~p client enabled
 )
+
+:secondsystem
+rem --- Second System (extended kernel for Vista) ships a modern TLS stack (mbedTLS) but its
+rem     installer sets Sidebar to "Passive", so Sidebar keeps Vista's old cipher suites and
+rem     servers like OpenStreetMap refuse it. Give Sidebar only the loader hook and the TLS
+rem     redirect (config "SidebarTLS"), nothing else.
+reg query "%SSKEY%" >nul 2>&1
+if errorlevel 1 goto check
+reg add "%SSKEY%\SidebarTLS_Config" /ve /t REG_SZ /d "" /f >nul
+reg add "%SSKEY%\SidebarTLS_Modulex64" /v ntdll.dll /t REG_SZ /d ntdlx.dll /f >nul
+reg add "%SSKEY%\SidebarTLS_Modulex64" /v secur32.dll /t REG_SZ /d p_sec32.dll /f >nul
+reg add "%SSKEY%\SidebarTLS_Modulex64" /v secur33.dll /t REG_SZ /d secur32.dll /f >nul
+reg add "%SSKEY%" /v "%SBEXE%" /t REG_SZ /d SidebarTLS /f >nul && echo [ok] Second System found: Sidebar now uses its modern TLS. Undo: Enable-TLS12.cmd /undo
 
 :check
 rem --- Vista / Server 2008 need KB4019276 (or a later Server 2008 SP2 rollup) for TLS 1.2 at all

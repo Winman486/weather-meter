@@ -63,8 +63,9 @@ Turn on TLS 1.2 (quick way), with the files that ship with each release:
   Enable-TLS12.reg - double-click, Yes, then restart Sidebar (right-click
     the Sidebar -> Close Sidebar, then start Windows Sidebar again).
   Enable-TLS12.cmd - right-click -> Run as administrator. Sets the same
-    values, checks for KB4019276 on Vista / Server 2008, and restarts
-    Sidebar. "Enable-TLS12.cmd /undo" puts IE back to TLS 1.0 only.
+    values, checks for KB4019276 on Vista / Server 2008, turns on
+    Second System's modern TLS for Sidebar if it is installed, and
+    restarts Sidebar. "Enable-TLS12.cmd /undo" puts IE back to TLS 1.0 only.
 Both set IE's SecureProtocols to 0xA80 (TLS 1.0 + 1.1 + 1.2) for your
 user and as the default, and turn on the TLS 1.1 / 1.2 client in
 SChannel. Your user's IE setting is the one Sidebar uses; on Vista it is
@@ -80,12 +81,20 @@ Windows updates:
     only for other WinHTTP programs.
   Keep root certificates current through Windows Update.
 
-On Vista, TLS 1.2 lacks newer cipher suites some servers require. Tested
-December 2026: JMA, RainViewer, Iowa Environmental Mesonet and
-api.weather.gov work over HTTPS; OpenStreetMap, ECCC, DWD and wttr.in
-still refuse Vista. So on Vista the map stays on the outlines, Canada
-falls back to NOAA / RainViewer, Germany to RainViewer, and wttr.in
-stays on HTTP. Windows 7 should reach more of them.
+Vista's built-in TLS 1.2 offers only older cipher suites (RSA, CBC,
+RC4, 3DES; no ECDHE-RSA with AES-GCM). Tested in Sidebar, December 2026:
+JMA, RainViewer, Iowa Environmental Mesonet and api.weather.gov work
+over HTTPS; OpenStreetMap, ECCC, DWD and wttr.in refuse Vista's built-in
+TLS. On a stock Vista the map stays on the outlines, Canada falls back to
+NOAA / RainViewer, Germany to RainViewer, and wttr.in stays on HTTP.
+
+With Second System (an extended kernel for Vista) installed, all of
+these work: Enable-TLS12.cmd adds a small Second System config,
+"SidebarTLS", that gives Sidebar only Second System's loader hook and
+modern TLS (ntdll.dll -> ntdlx.dll, secur32.dll -> p_sec32.dll).
+Second System's own installer sets Sidebar to "Passive", and its full
+config breaks Sidebar's gadgets. "Enable-TLS12.cmd /undo" sets Sidebar
+back to Passive.
 
 Radar data: NOAA / Iowa Environmental Mesonet, Environment and Climate
 Change Canada, Deutscher Wetterdienst, Japan Meteorological Agency,

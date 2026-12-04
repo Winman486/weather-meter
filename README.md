@@ -52,7 +52,7 @@ Plain HTTP always works, even on a stock Vista. When the gadget starts, it makes
 Two files ship with each release. Both do the same thing:
 
 - **`Enable-TLS12.reg`**: double-click it, then choose **Yes**. Then restart Sidebar: right-click the Sidebar → **Close Sidebar**, then start **Windows Sidebar** from the Start menu. Signing out and back in also works.
-- **`Enable-TLS12.cmd`**: right-click → **Run as administrator**. It sets the same values, checks for KB4019276 on Vista / Server 2008, and restarts Sidebar for you. Run it normally (not as admin) to set only your own user's setting. `Enable-TLS12.cmd /undo` puts your IE setting back to TLS 1.0 only.
+- **`Enable-TLS12.cmd`**: right-click → **Run as administrator**. It sets the same values, checks for KB4019276 on Vista / Server 2008, turns on Second System's modern TLS for Sidebar if Second System is installed (see below), and restarts Sidebar for you. Run it normally (not as admin) to set only your own user's setting. `Enable-TLS12.cmd /undo` puts your IE setting back to TLS 1.0 only.
 
 Both set:
 
@@ -88,13 +88,15 @@ Keep the root certificates current through Windows Update.
 
 ### What works on Vista with TLS 1.2
 
-Vista's TLS 1.2 is missing the newer cipher suites that some servers now require. Tested on Vista SP2 with KB4019276 and the settings above (December 2026):
+Vista's built-in TLS 1.2 (from KB4019276) offers only older cipher suites: RSA key exchange, CBC, RC4 and 3DES, and no ECDHE-RSA with AES-GCM. Many servers no longer accept those. Tested inside Sidebar on Vista SP2 with KB4019276 and the settings above (December 2026):
 
-| Works over HTTPS | Still refused on Vista |
+| Works over HTTPS | Refused with Vista's built-in TLS |
 |---|---|
 | JMA (Japan radar), RainViewer, Iowa Environmental Mesonet, api.weather.gov | OpenStreetMap, ECCC (Canada radar), DWD (Germany radar), wttr.in |
 
-So on Vista the radar map stays on the built-in outlines, Canada falls back to NOAA or RainViewer, and Germany falls back to RainViewer. wttr.in stays on HTTP, automatically. Windows 7 has more cipher suites, so more of these should work there.
+On a stock Vista, the gadget handles this by itself: the radar map stays on the built-in outlines, Canada falls back to NOAA or RainViewer, Germany falls back to RainViewer, and wttr.in stays on HTTP. Windows 7 has more cipher suites, so more of these should work there.
+
+**With Second System installed** (an extended kernel for Vista), everything above works. Second System includes a modern TLS stack (mbedTLS), but its installer sets Sidebar to "Passive", so Sidebar doesn't get it. When `Enable-TLS12.cmd` finds Second System, it adds a small Second System config, `SidebarTLS`, that gives Sidebar only the loader hook and the TLS redirect (`ntdll.dll` → `ntdlx.dll`, `secur32.dll` → `p_sec32.dll`). Nothing else changes; the full Second System config breaks Sidebar's gadgets. `Enable-TLS12.cmd /undo` sets Sidebar back to Passive.
 
 ## Install
 
