@@ -110,7 +110,7 @@ Remove any older Weather Meter from the Sidebar first.
 
 Hover the gadget for the X / wrench. OpenWeatherMap 2.5 needs a [free key](https://openweathermap.org/api). Leave the key blank to use wttr.in.
 
-**NOAA / NWS** (api.weather.gov) is US only, free, and needs no key. It gives a true hourly forecast in the flyout, the nearest station's current conditions, and the chance and amount of rain. Outside the US it falls back to OpenWeatherMap (with a key) or wttr.in. It needs HTTPS (TLS 1.2), which works even on stock Vista with KB4019276. When a source has no moonrise / moonset (NOAA / NWS, OpenWeatherMap 2.5), the gadget calculates them from the moon's position, and NOAA / NWS sunrise and sunset the same way. Both are within a few minutes of the US Naval Observatory's times.
+**NOAA / NWS** (api.weather.gov) is US only, free, and needs no key. It gives a true hourly forecast in the flyout, the nearest station's current conditions, and the chance and amount of rain. Outside the US it falls back to OpenWeatherMap (with a key) or wttr.in. It needs HTTPS (TLS 1.2), which works even on stock Vista with KB4019276. Moonrise, moonset and moon phase come from the **US Naval Observatory** ([aa.usno.navy.mil](https://aa.usno.navy.mil/data/api), free, worldwide) for every weather source, and sunrise / sunset too for NOAA / NWS. It needs HTTPS; without it the gadget uses the weather source's own times, or calculates them from the sun's and moon's positions (within a few minutes).
 
 Weather icons © 2003 [Stardock](http://www.stardock.com). Keep `permission.txt` with the gadget.
 

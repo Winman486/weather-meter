@@ -32,9 +32,11 @@ NOAA / NWS (api.weather.gov) is US only, free and needs no key: hourly
 forecast for the flyout, the nearest station's current conditions,
 chance and amount of rain. Outside the US it falls back to
 OpenWeatherMap (with a key) or wttr.in. It needs HTTPS (TLS 1.2).
-When a source gives no moonrise / moonset (NOAA / NWS, OpenWeatherMap
-2.5), the gadget works them out from the moon's position; sunrise and
-sunset for NOAA / NWS the same way. Both are within a few minutes.
+Moonrise, moonset and moon phase come from the US Naval Observatory
+(aa.usno.navy.mil, free, worldwide) for every weather source, and
+sunrise / sunset too for NOAA / NWS. It needs HTTPS; without it the
+gadget uses the weather source's own times, or works them out from the
+sun's and moon's positions (within a few minutes).
 
 Radar view: Display -> View -> "Temperature + radar" shows the
 temperature and icon on top with a radar map below (refreshes every 5

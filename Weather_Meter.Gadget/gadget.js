@@ -397,7 +397,7 @@ function nwsPaint(got, la, lo, nm, lat, lon, label) {
     city: nm, humidity: hum, visM: visM != null ? visM : 16093, pressureHpa: press,
     windMs: wMs, windDeg: wDeg, clouds: clouds != null ? clouds : 0, precipMm: rain,
     sunrise: st ? new Date(st.rise + locShiftMs) : null, sunset: st ? new Date(st.set + locShiftMs) : null,
-    hours: hours, date: todayLabel()
+    hours: hours, date: todayLabel(), sunCalc: true
   };
   paintWx(w);
   try { O("weatherIconImg").src = (ob && ob.textDescription) ? nwsIcon(ob.icon || p0.icon, ob.textDescription, nightAt(now)) : nwsIcon(p0.icon, p0.shortForecast, nightAt(now)); } catch (eI) {}
@@ -460,7 +460,7 @@ function allSun() {
 function sunPosition() { if(sunPos<45){ sunPos2=sunPos*0.17; O('sunDir').style.top = parseInt(((sunTop*10)+59-sunPos2-(sunPos2/2.5))*size); O('sunDir').style.right = parseInt((sunPos2-(sunPos2/2.5)+2)*size); } else if(sunPos<90){ sunPos2=sunPos*0.17; O('sunDir').style.top = parseInt(((sunTop*10)+59-sunPos2-(((16-sunPos2)/2.5)))*size); O('sunDir').style.right = parseInt((sunPos2-((16-sunPos2)/2.5)+2)*size); } else if(sunPos<135){ sunPos2=sunPos*0.17; sunPos3=(sunPos-90)*0.17; O('sunDir').style.top = parseInt((sunPos3-(sunPos3/2)+(sunTop*10)+43)*size); O('sunDir').style.right = parseInt((sunPos2+((sunPos2-16)/2)+2)*size); } else if(sunPos<=180){ sunPos2=sunPos*0.17; sunPos3=(sunPos-90)*0.17; O('sunDir').style.top = parseInt((sunPos3-((16-sunPos3)/2.5)+(sunTop*10)+43)*size); O('sunDir').style.right = parseInt((sunPos2+((32-sunPos2)/1.5)+2)*size); } }  
 function getMoon() {
   var syn = 29.53058867;
-  var days = (new Date().getTime() / 86400000) - 1107.32;
+  var days = (new Date().getTime() / 86400000) - 10962.76;   // new moon 2000-01-06 18:14 UTC
   var frac = (days / syn) - Math.floor(days / syn);
   var name = "Waning Crescent";
   if (frac < 0.03 || frac > 0.97) name = "New Moon";
@@ -569,6 +569,53 @@ function paintWx(w) {
   updateGraph();
   sizeMode();
   try { showMoonIcon(O("moonphase").innerHTML); } catch (eMoonImg) {}
+  usnoAstro(!!w.sunCalc);
+}
+// US Naval Observatory (aa.usno.navy.mil): moonrise / moonset and moon phase for any place in the world,
+// plus sunrise / sunset for sources that have none (NOAA / NWS). First choice; when it can't be reached
+// (HTTPS only) the source's own times or the gadget's calculation stay. One request per place per day.
+var usnoCache = {};
+function usnoAstro(sunToo) {
+  if (radarLat == null || isNaN(radarLat)) return;
+  var lday = new Date(new Date().getTime() + locShiftMs);
+  var tz = Math.round(locShiftMs / 60000 - new Date().getTimezoneOffset()) / 60;
+  var mo = lday.getMonth() + 1, dd = lday.getDate();
+  var ds = lday.getFullYear() + "-" + (mo < 10 ? "0" : "") + mo + "-" + (dd < 10 ? "0" : "") + dd;
+  var key = ds + "&coords=" + (Math.round(radarLat * 10000) / 10000) + "," + (Math.round(radarLon * 10000) / 10000) + "&tz=" + tz;
+  if (usnoCache[key]) { usnoApply(usnoCache[key], lday, sunToo); return; }
+  httpGetAsync("https://aa.usno.navy.mil/api/rstt/oneday?date=" + key, function (ok, txt) {
+    var j = ok ? parseJSON(txt) : null;
+    var d = j && j.properties && j.properties.data;
+    if (!d || !d.moondata) return;
+    usnoCache = {};
+    usnoCache[key] = d;
+    usnoApply(d, lday, sunToo);
+  });
+}
+function usnoTime(list, phen, lday) {
+  if (!list) return null;
+  for (var i = 0; i < list.length; i++) {
+    var m = (list[i].phen == phen) ? String(list[i].time || "").match(/^(\d{1,2}):(\d{2})/) : null;
+    if (m) return new Date(lday.getFullYear(), lday.getMonth(), lday.getDate(), parseInt(m[1], 10), parseInt(m[2], 10), 0);
+  }
+  return null;
+}
+function usnoApply(d, lday, sunToo) {
+  try {
+    var mr = usnoTime(d.moondata, "Rise", lday), ms = usnoTime(d.moondata, "Set", lday);
+    O("moonrise").innerHTML = "Moonrise: " + (mr ? fmtClock(mr) : "--");
+    O("moonset").innerHTML = "Moonset: " + (ms ? fmtClock(ms) : "--");
+    if (d.curphase) { O("moonphase").innerHTML = d.curphase; showMoonIcon(d.curphase); }
+    if (sunToo) {
+      var sr = usnoTime(d.sundata, "Rise", lday), ss = usnoTime(d.sundata, "Set", lday);
+      if (sr && ss) {
+        sunRiseDate = sr; sunSetDate = ss;
+        O("sunrise").innerHTML = "Sunrise: " + fmtClock(sr);
+        O("sunset").innerHTML = "Sunset: " + fmtClock(ss);
+        allSun();
+      }
+    }
+  } catch (e) {}
 }
 function toDate(v) {
   if (!v) return null;
