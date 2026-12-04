@@ -32,7 +32,7 @@ function getInfo2() {
 }
 function geocodeName(q, cb) {
   var url;
-  if ((weatherSource == "owm-free" || weatherSource == "owm-onecall") && apiKey) {
+  if (weatherSource != "wttr" && apiKey) {
     url = wxProto() + "api.openweathermap.org/geo/1.0/direct?q=" + encodeURIComponent(q) + "&limit=1&appid=" + encodeURIComponent(apiKey);
   } else {
     url = wxProto() + "wttr.in/" + encodeURIComponent(q) + "?format=j1";
@@ -68,6 +68,7 @@ function fetchBySource(lat, lon, label) {
   if ((src == "owm-free" || src == "owm-onecall") && !apiKey) src = "wttr";
   if (src == "owm-free") { fetchOwm25(lat, lon, label); return; }
   if (src == "owm-onecall") { fetchOwmOneCall(lat, lon, label); return; }
+  if (src == "nws") { fetchNws(lat, lon, label); return; }
   fetchWttr(lat, lon, label);
 }
 function fetchOwm25(lat, lon, label) {
@@ -169,6 +170,238 @@ function fetchWttrJ1(lat, lon, label) {
     });
   });
 }
+// --- NOAA / National Weather Service (api.weather.gov): US only, free, no key, HTTPS only.
+// points -> hourly forecast + gridpoint data (sky, visibility, feels-like, rain amounts) + nearest station's latest observation.
+// Outside the US (or if the API can't be reached) it falls back to OpenWeatherMap (with a key) or wttr.in.
+var NWS = "https://api.weather.gov/";
+function nwsFallback(lat, lon, label) {
+  if (apiKey) fetchOwm25(lat, lon, label); else fetchWttr(lat, lon, label);
+}
+function isoMs(s) {
+  var m = String(s || "").match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d))?(?:\.\d+)?(Z|([+-])(\d\d):?(\d\d))?/);
+  if (!m) return NaN;
+  var ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+  if (m[8]) ms -= (m[8] == "-" ? -1 : 1) * (+m[9] * 60 + +m[10]) * 60000;
+  return ms;
+}
+function isoOffsetMin(s) {
+  var m = String(s || "").match(/([+-])(\d\d):?(\d\d)$/);
+  return m ? (m[1] == "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) : null;
+}
+function isoDurH(d) {
+  var m = String(d || "").match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/);
+  return m ? (+(m[1] || 0)) * 24 + (+(m[2] || 0)) + (+(m[3] || 0)) / 60 : 1;
+}
+// Gridpoint series: [{validTime:"2026-12-04T00:00:00+00:00/PT6H", value:..}] -> [{s,e,h,v}]
+function nwsSeries(grid, name) {
+  var out = [], p = grid && grid.properties && grid.properties[name];
+  if (!p || !p.values) return out;
+  for (var i = 0; i < p.values.length; i++) {
+    var parts = String(p.values[i].validTime).split("/");
+    var s = isoMs(parts[0]), h = isoDurH(parts[1]);
+    if (!isNaN(s)) out.push({ s: s, e: s + h * 3600000, h: h, v: p.values[i].value });
+  }
+  return out;
+}
+function nwsAt(series, ms) {
+  for (var i = 0; i < series.length; i++) if (ms >= series[i].s && ms < series[i].e) return series[i].v;
+  return null;
+}
+function nwsVal(o) { return (o && o.value != null && !isNaN(o.value)) ? o.value : null; }
+function nwsWindMs(s) {   // "5 mph", "10 to 15 mph"
+  var m = String(s || "").match(/(\d+)\s*(?:to\s*(\d+))?\s*(mph|km\/h)?/i);
+  if (!m) return 0;
+  var v = +(m[2] || m[1]);
+  return (m[3] && /km/i.test(m[3])) ? v / 3.6 : v * 0.44704;
+}
+function nwsDirDeg(s) {
+  var names = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+  for (var i = 0; i < 16; i++) if (names[i] == String(s || "").toUpperCase()) return i * 22.5;
+  return 0;
+}
+function nwsCloudPct(layers) {
+  var map = { SKC: 0, CLR: 0, FEW: 20, SCT: 40, BKN: 75, OVC: 100, VV: 100 }, best = null;
+  if (!layers || !layers.length) return null;
+  for (var i = 0; i < layers.length; i++) {
+    var v = map[String(layers[i].amount || "").toUpperCase()];
+    if (v != null && (best == null || v > best)) best = v;
+  }
+  return best;
+}
+// Icon from the forecast text ("Patchy Fog", "Chance Rain Showers", "Light Snow"), else from the NWS
+// icon URL ".../icons/land/night/rain_showers,40/bkn?size=small" (whose first part can be a low-chance rain).
+function nwsIcon(url, text, night) {
+  var m = String(url || "").match(/\/icons\/land\/(day|night)\/([a-z_]+)/i);
+  if (night == null) night = m ? m[1] == "night" : isNightHint();
+  var t = String(text || "").toLowerCase(), n = null;
+  if (/thunder|t-storm/.test(t)) n = /chance|scattered|isolated/.test(t) ? (night ? 47 : 38) : 4;
+  else if (/tornado|hurricane|tropical/.test(t)) n = 0;
+  else if (/blizzard/.test(t)) n = 15;
+  else if (/freezing|sleet|ice pellet/.test(t)) n = /snow/.test(t) ? 6 : (/sleet|ice pellet/.test(t) ? 18 : 6);
+  else if (/snow/.test(t)) n = /rain/.test(t) ? 5 : 16;
+  else if (/shower/.test(t)) n = 11;
+  else if (/drizzle/.test(t)) n = 9;
+  else if (/rain/.test(t)) n = 12;
+  else if (/fog|mist|haze|smoke|dust/.test(t)) n = 26;
+  else if (/overcast/.test(t) || /^cloudy/.test(t)) n = 26;
+  else if (/mostly cloudy|considerable cloud/.test(t)) n = night ? 27 : 28;
+  else if (/partly/.test(t)) n = night ? 29 : 30;
+  else if (/mostly (sunny|clear)|few cloud/.test(t)) n = night ? 33 : 34;
+  else if (/sunny|clear|fair/.test(t)) n = night ? 31 : 32;
+  if (n != null) return wxFile(n);
+  var k = m ? m[2].toLowerCase() : "";
+  if (k == "skc" || k == "hot" || k == "cold" || k == "wind_skc") n = night ? 31 : 32;
+  else if (k == "few" || k == "wind_few") n = night ? 33 : 34;
+  else if (k == "sct" || k == "wind_sct") n = night ? 29 : 30;
+  else if (k == "bkn" || k == "wind_bkn") n = night ? 27 : 28;
+  else if (k == "ovc" || k == "wind_ovc" || k == "fog" || k == "haze" || k == "smoke" || k == "dust") n = 26;
+  else if (k == "snow") n = 16;
+  else if (k == "blizzard") n = 15;
+  else if (k == "rain_snow") n = 5;
+  else if (k == "sleet") n = 18;
+  else if (k == "rain_sleet" || k == "snow_sleet" || k == "fzra" || k == "rain_fzra" || k == "snow_fzra") n = 6;
+  else if (k == "rain") n = 12;
+  else if (k == "rain_showers" || k == "rain_showers_hi") n = 11;
+  else if (k == "tsra") n = 4;
+  else if (k == "tsra_sct" || k == "tsra_hi") n = night ? 47 : 38;
+  else if (k == "tornado" || k == "hurricane" || k == "tropical_storm") n = 0;
+  else n = night ? 31 : 32;
+  return wxFile(n);
+}
+// Sunrise / sunset (UTC ms) for a date, from the standard sunrise equation; null in polar day / night.
+function sunTimesUtc(lat, lon, y, mo, d) {
+  var rad = Math.PI / 180;
+  var n = Date.UTC(y, mo, d, 12) / 86400000 + 2440587.5 - 2451545.0;
+  var J = n + 0.0008 - lon / 360;
+  var M = (357.5291 + 0.98560028 * J) % 360;
+  var C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  var L = (M + C + 180 + 102.9372) % 360;
+  var Jt = 2451545.0 + J + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  var sd = Math.sin(L * rad) * Math.sin(23.4397 * rad), cd = Math.cos(Math.asin(sd));
+  var cw = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * sd) / (Math.cos(lat * rad) * cd);
+  if (cw < -1 || cw > 1) return null;
+  var w = Math.acos(cw) / rad / 360;
+  return { rise: (Jt - w - 2440587.5) * 86400000, set: (Jt + w - 2440587.5) * 86400000 };
+}
+function fetchNws(lat, lon, label) {
+  var la = Math.round(parseFloat(lat) * 10000) / 10000, lo = Math.round(parseFloat(lon) * 10000) / 10000;
+  httpGetAsync(NWS + "points/" + la + "," + lo, function (ok, txt) {
+    var pt = ok ? parseJSON(txt) : null;
+    var pp = pt && pt.properties;
+    if (!pp || !pp.forecastHourly) { nwsFallback(lat, lon, label); return; }   // not in the US, or no connection
+    var rl = pp.relativeLocation && pp.relativeLocation.properties;
+    var nm = label || (rl ? rl.city + ", " + rl.state : wid);
+    var got = { hourly: null, grid: null, obs: null }, left = 3;
+    function one() { if (--left == 0) nwsPaint(got, la, lo, nm, lat, lon, label); }
+    httpGetAsync(pp.forecastHourly, function (o, t) { got.hourly = o ? parseJSON(t) : null; one(); });
+    if (pp.forecastGridData) httpGetAsync(pp.forecastGridData, function (o, t) { got.grid = o ? parseJSON(t) : null; one(); }); else one();
+    if (pp.observationStations) httpGetAsync(pp.observationStations + "?limit=1", function (o, t) {
+      var st = o ? parseJSON(t) : null;
+      var f = st && st.features && st.features[0];
+      var id = f && f.properties && f.properties.stationIdentifier;
+      if (!id) { one(); return; }
+      httpGetAsync(NWS + "stations/" + id + "/observations/latest", function (o2, t2) { got.obs = o2 ? parseJSON(t2) : null; one(); });
+    }); else one();
+  });
+}
+// Moon altitude (radians, geometric) at UTC ms for lat/lon in degrees; low-precision lunar position.
+function moonAlt(ms, lat, lon) {
+  var rad = Math.PI / 180, d = ms / 86400000 + 2440587.5 - 2451545.0, e = 23.4397 * rad;
+  var L = (218.316 + 13.176396 * d) * rad, M = (134.963 + 13.064993 * d) * rad, F = (93.272 + 13.229350 * d) * rad;
+  var l = L + 6.289 * rad * Math.sin(M), b = 5.128 * rad * Math.sin(F);
+  var ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+  var dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+  var H = (280.16 + 360.9856235 * d + lon) * rad - ra, phi = lat * rad;
+  return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+}
+// Moonrise / moonset (UTC ms) during the location's calendar day that starts at dayStartUtc; null if none that day.
+function moonTimesUtc(lat, lon, dayStartUtc) {
+  var h0 = 0.133 * Math.PI / 180, step = 600000, rise = null, set = null;
+  var prev = moonAlt(dayStartUtc, lat, lon) - h0;
+  for (var t = dayStartUtc + step; t <= dayStartUtc + 86400000; t += step) {
+    var cur = moonAlt(t, lat, lon) - h0;
+    if (prev < 0 && cur >= 0 && rise == null) rise = t - step + step * (-prev / (cur - prev));
+    if (prev >= 0 && cur < 0 && set == null) set = t - step + step * (prev / (prev - cur));
+    prev = cur;
+  }
+  return { rise: rise, set: set };
+}
+function nwsPaint(got, la, lo, nm, lat, lon, label) {
+  var per = got.hourly && got.hourly.properties && got.hourly.properties.periods;
+  if (!per || !per.length) { nwsFallback(lat, lon, label); return; }
+  var off = isoOffsetMin(per[0].startTime);
+  if (off != null) locShiftMs = (off + new Date().getTimezoneOffset()) * 60000;
+  var g = got.grid;
+  var sky = nwsSeries(g, "skyCover"), vis = nwsSeries(g, "visibility"), app = nwsSeries(g, "apparentTemperature");
+  var gtmp = nwsSeries(g, "temperature");
+  var qpf = nwsSeries(g, "quantitativePrecipitation");
+  var now = new Date().getTime();
+  var p0 = per[0], f2c = function (f) { return (f - 32) * 5 / 9; };
+  // current conditions: nearest station if it reported in the last 2 hours, else this hour's forecast
+  var ob = got.obs && got.obs.properties, obT = ob ? nwsVal(ob.temperature) : null;
+  if (ob && (obT == null || now - isoMs(ob.timestamp) > 2 * 3600000)) ob = null;
+  var tC = ob ? obT : f2c(p0.temperature);
+  var feels = ob ? (nwsVal(ob.heatIndex) != null ? nwsVal(ob.heatIndex) : nwsVal(ob.windChill)) : null;
+  if (feels == null) {   // no wind chill / heat index reported: forecast's feels-like difference, applied to the real temperature
+    var fa = nwsAt(app, now), ft = nwsAt(gtmp, now);
+    feels = (fa != null && ft != null) ? tC + (fa - ft) : tC;
+  }
+  var press = ob ? (nwsVal(ob.seaLevelPressure) != null ? nwsVal(ob.seaLevelPressure) : nwsVal(ob.barometricPressure)) : null;
+  press = (press != null) ? press / 100 : (parseFloat(pressureVal) > 800 ? parseFloat(pressureVal) : 1013.25);
+  var visM = ob ? nwsVal(ob.visibility) : null;
+  if (visM == null) visM = nwsAt(vis, now);
+  var clouds = ob ? nwsCloudPct(ob.cloudLayers) : null;
+  if (clouds == null) clouds = nwsAt(sky, now);
+  var hum = ob ? nwsVal(ob.relativeHumidity) : null;
+  if (hum == null) hum = nwsVal(p0.relativeHumidity);
+  var wMs = ob && nwsVal(ob.windSpeed) != null ? nwsVal(ob.windSpeed) / 3.6 : nwsWindMs(p0.windSpeed);
+  var wDeg = ob && nwsVal(ob.windDirection) != null ? nwsVal(ob.windDirection) : nwsDirDeg(p0.windDirection);
+  // today's high / low from the hourly forecast (location's calendar day), and today's rain total
+  var today = new Date(now + locShiftMs).getDate(), hi = tC, lo2 = tC, rain = 0;
+  for (var i = 0; i < per.length; i++) {
+    var ms = isoMs(per[i].startTime);
+    if (new Date(ms + locShiftMs).getDate() != today) break;
+    var c = f2c(per[i].temperature);
+    if (c > hi) hi = c;
+    if (c < lo2) lo2 = c;
+  }
+  for (var q = 0; q < qpf.length; q++) {
+    if (qpf[q].v && new Date(qpf[q].s + locShiftMs).getDate() == today) rain += qpf[q].v;
+  }
+  var lastHr = ob ? nwsVal(ob.precipitationLastHour) : null;
+  if (lastHr != null && lastHr > rain) rain = lastHr;
+  var ld = new Date(now + locShiftMs), st = sunTimesUtc(la, lo, ld.getFullYear(), ld.getMonth(), ld.getDate());
+  // night by the sun at this place (NWS calls 6 AM "day" even before sunrise); null in polar day / night
+  var nightAt = function (ms) {
+    if (!st) return null;
+    var day = 86400000, t = ((ms - st.rise) % day + day) % day;
+    return t > (st.set - st.rise);
+  };
+  // hourly flyout: the next 8 hours
+  var hours = [];
+  for (var k = 0; k < per.length && hours.length < 8; k++) {
+    var h = per[k], hs = isoMs(h.startTime);
+    if (hs + 3600000 <= now) continue;
+    var hc = f2c(h.temperature), ha = nwsAt(app, hs), hq = 0;
+    for (var r = 0; r < qpf.length; r++) if (hs >= qpf[r].s && hs < qpf[r].e) { hq = (qpf[r].v || 0) / (qpf[r].h || 1); break; }
+    var hv = nwsAt(vis, hs), hsk = nwsAt(sky, hs);
+    hours.push(hourStub(new Date(hs + locShiftMs).getHours() * 100, hc, ha != null ? ha : hc,
+      nwsVal(h.dewpoint) != null ? nwsVal(h.dewpoint) : hc, nwsVal(h.relativeHumidity),
+      hv != null ? Math.round(hv / 100) / 10 : (visM != null ? Math.round(visM / 100) / 10 : 16), Math.round(press),
+      nwsWindMs(h.windSpeed), Math.round(nwsDirDeg(h.windDirection)), hsk != null ? hsk : 0,
+      Math.round(hq * 10) / 10, nwsVal(h.probabilityOfPrecipitation) || 0, h.shortForecast, nwsIcon(h.icon, h.shortForecast, nightAt(hs + 1800000))));
+  }
+  var w = {
+    tempC: tC, feelsC: feels, hiC: hi, loC: lo2,
+    desc: (ob && ob.textDescription) ? ob.textDescription : p0.shortForecast,
+    city: nm, humidity: hum, visM: visM != null ? visM : 16093, pressureHpa: press,
+    windMs: wMs, windDeg: wDeg, clouds: clouds != null ? clouds : 0, precipMm: rain,
+    sunrise: st ? new Date(st.rise + locShiftMs) : null, sunset: st ? new Date(st.set + locShiftMs) : null,
+    hours: hours, date: todayLabel()
+  };
+  paintWx(w);
+  try { O("weatherIconImg").src = (ob && ob.textDescription) ? nwsIcon(ob.icon || p0.icon, ob.textDescription, nightAt(now)) : nwsIcon(p0.icon, p0.shortForecast, nightAt(now)); } catch (eI) {}
+}
 function owmCurrentToWx(j, label) {
   var rain = 0;
   if (j.rain) rain = j.rain["1h"] || j.rain["3h"] || 0;
@@ -262,11 +495,11 @@ function paintWx(w) {
   var lo = (w.loC != null) ? w.loC : tc;
   if (temperatureFor == 2) {
     O("temperature").innerHTML = Math.round(tc * 9 / 5 + 32) + "&deg;F";
-    O("tempMinMax").innerHTML = "Hi:" + Math.round(hi * 9 / 5 + 32) + "&deg; Lo:" + Math.round(lo * 9 / 5 + 32) + "&deg;";
+    O("tempMinMax").innerHTML = "Hi: " + Math.round(hi * 9 / 5 + 32) + "&deg; Lo: " + Math.round(lo * 9 / 5 + 32) + "&deg;";
     O("feelsLike").innerHTML = "Feels Like: " + Math.round(feels * 9 / 5 + 32) + "&deg;";
   } else {
     O("temperature").innerHTML = Math.round(tc) + "&deg;C";
-    O("tempMinMax").innerHTML = "Hi:" + Math.round(hi) + "&deg; Lo:" + Math.round(lo) + "&deg;";
+    O("tempMinMax").innerHTML = "Hi: " + Math.round(hi) + "&deg; Lo: " + Math.round(lo) + "&deg;";
     O("feelsLike").innerHTML = "Feels Like: " + Math.round(feels) + "&deg;";
   }
   O("weatherDesc").innerHTML = w.desc || "";
@@ -299,6 +532,15 @@ function paintWx(w) {
   sunSetDate = toDate(w.sunset);
   O("sunrise").innerHTML = "Sunrise: " + fmtClock(sunRiseDate);
   O("sunset").innerHTML = "Sunset: " + fmtClock(sunSetDate);
+  if (!w.moonrise && !w.moonset && radarLat != null && !isNaN(radarLat)) {
+    try {   // source has no moon times (NOAA / NWS, OpenWeatherMap 2.5): work them out for the location's day
+      var lday = new Date(new Date().getTime() + locShiftMs);
+      var offMs = locShiftMs - new Date().getTimezoneOffset() * 60000;
+      var mt = moonTimesUtc(radarLat, radarLon, Date.UTC(lday.getFullYear(), lday.getMonth(), lday.getDate()) - offMs);
+      if (mt.rise != null) w.moonrise = new Date(mt.rise + locShiftMs);
+      if (mt.set != null) w.moonset = new Date(mt.set + locShiftMs);
+    } catch (eMt) {}
+  }
   var mr = toDate(w.moonrise);
   var ms2 = toDate(w.moonset);
   O("moonrise").innerHTML = "Moonrise: " + (mr ? fmtClock(mr) : "--");

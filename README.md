@@ -10,7 +10,7 @@ Vista / Windows 7 Sidebar gadget. Current weather, forecast flyout, sun/moon, or
 
 ## Fixes
 
-- Dead World Weather Online / AddGadgets.com APIs replaced with **OpenWeatherMap 2.5** (default), One Call 3.0, and **wttr.in**
+- Dead World Weather Online / AddGadgets.com APIs replaced with **OpenWeatherMap 2.5** (default), One Call 3.0, **wttr.in**, and **NOAA / NWS** (US only)
 - Locked to IE7 mode so the original face, VML, and Sidebar wrench still work on Vista
 - Facebook / Twitter / PayPal chrome removed
 - Search and weather requests are async, 8 second timeout; HTTPS when the PC has TLS 1.2
@@ -109,6 +109,8 @@ Double-click `Weather_Meter_1.9.gadget`, or copy `Weather_Meter.Gadget` into:
 Remove any older Weather Meter from the Sidebar first.
 
 Hover the gadget for the X / wrench. OpenWeatherMap 2.5 needs a [free key](https://openweathermap.org/api). Leave the key blank to use wttr.in.
+
+**NOAA / NWS** (api.weather.gov) is US only, free, and needs no key. It gives a true hourly forecast in the flyout, the nearest station's current conditions, and the chance and amount of rain. Outside the US it falls back to OpenWeatherMap (with a key) or wttr.in. It needs HTTPS (TLS 1.2), which works even on stock Vista with KB4019276. When a source has no moonrise / moonset (NOAA / NWS, OpenWeatherMap 2.5), the gadget calculates them from the moon's position, and NOAA / NWS sunrise and sunset the same way. Both are within a few minutes of the US Naval Observatory's times.
 
 Weather icons © 2003 [Stardock](http://www.stardock.com). Keep `permission.txt` with the gadget.
 
