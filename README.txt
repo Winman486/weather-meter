@@ -25,8 +25,57 @@ dialog.
 Options → Weather source picks the data provider (default OpenWeatherMap
 2.5). Other choices: OpenWeatherMap One Call 3.0 and wttr.in. Paste a free 2.5 key for OpenWeatherMap; leave the key blank
 for the no-key sources. Search and weather requests are async with an
-8 second timeout. Dead World Weather Online / AddGadgets.com calls are
+8 second timeout, and use HTTPS when the PC has TLS 1.2. Dead World Weather Online / AddGadgets.com calls are
 not used. weather.com is not used.
+
+Radar view: Display -> View -> "Temperature + radar" shows the
+temperature and icon on top with a radar map below (refreshes every 5
+minutes). The small glass Radar / Details button at the bottom of the
+gadget switches between the full meter and the radar view without
+opening Settings; it sits in its own strip and covers nothing. Click the
+radar for a big radar flyout, like the hourly forecast flyout. Radar
+loop (Display tab) plays the past hour, pauses on now, then the next
+hour's forecast where the source has one (yellow label). Times are the
+location's local time.
+
+Radar source (Display tab). Auto picks by the location's country, then
+by map position:
+  United States  - NOAA NEXRAD via Iowa Environmental Mesonet, free,
+                   past + forecast
+  Canada         - ECCC GeoMet, free, past only, needs TLS 1.2
+  Europe:
+    Germany      - DWD, free, past + forecast, needs TLS 1.2
+  Japan          - JMA nowcast, free, past + forecast, needs TLS 1.2
+  Other countries:
+    Worldwide    - RainViewer, free, past only
+    Worldwide (OpenWeatherMap) - free key, current frame only
+Without TLS 1.2, Auto uses NOAA in the US and RainViewer elsewhere.
+
+Advanced features need TLS 1.2. At startup the gadget makes one HTTPS
+test request (tile.openstreetmap.org) and remembers the answer until
+Sidebar restarts. If it works: weather and search use HTTPS, the radar
+map is OpenStreetMap, and the Canada / Germany / Japan radars are
+available. If not, everything stays plain HTTP and the radar map is
+Natural Earth coastlines and borders (built in) plus US county lines.
+
+Sidebar uses Internet Explorer's networking (WinINet), so turn TLS 1.2
+on for Windows and for IE, then restart Sidebar:
+  Vista SP2 / Server 2008 SP2: install KB4019276 (TLS 1.1/1.2 for
+    Server 2008 SP2; Vista SP2 takes the same package). Then set
+    HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\
+    Protocols\TLS 1.2\Client  DisabledByDefault=0, Enabled=1 (DWORD).
+  Windows 7 SP1 / Server 2008 R2 SP1: TLS 1.2 is built in; no update
+    needed for the gadget. IE11 has it on. KB3140245 (WinHTTP
+    DefaultSecureProtocols) is only for other WinHTTP programs.
+  IE: Internet Options -> Advanced -> Use TLS 1.2, or set
+    HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings
+    SecureProtocols = 0xA80 (DWORD).
+  Keep root certificates current through Windows Update.
+
+Radar data: NOAA / Iowa Environmental Mesonet, Environment and Climate
+Change Canada, Deutscher Wetterdienst, Japan Meteorological Agency,
+RainViewer, OpenWeatherMap. Maps: (c) OpenStreetMap contributors;
+Natural Earth (public domain).
 
 Weather and moon pictures are Stardock's 2003 glossy 128x128 PNG set
 (© 2003 Stardock Corporation, http://www.stardock.com). permission.txt

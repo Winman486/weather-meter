@@ -3,7 +3,9 @@ window.onerror = nem;
 var O = document.getElementById;
 var time = new Array();
 
-function onLoad() {
+var flyRadar = null;
+function onLoad() { renderFlyout(); }
+function renderFlyout() {
   wid = System.Gadget.Settings.read("wid");
   if (wid != "") ; else wid = "";
   size = System.Gadget.Settings.read("size");
@@ -23,6 +25,10 @@ function onLoad() {
   if (precipitationFor != "") ; else precipitationFor = "2";
 
   var pw = System.Gadget.document.parentWindow;
+  if (pw.flyoutMode == "radar") { showRadarPanel(pw); return; }
+  if (flyRadar) flyRadar.stop();
+  showHourlyParts(true);
+  for (var c = 0; c < 8; c++) O("forecast" + c).innerHTML = "";
   var hours = pw.flyoutHours;
   var dateStr = pw.flyoutDate || "";
   O("link").innerHTML = "";
@@ -114,4 +120,50 @@ function sizeMode() {
   document.linkColor = "#ff0000";
   document.vlinkColor = "#ff0000";
   document.alinkColor = "#ff0000";
+}
+
+
+function showHourlyParts(on) {
+  var ids = ["link", "forecastDate", "hr1", "forecast0", "forecast1", "forecast2", "forecast3", "forecast4", "forecast5", "forecast6", "forecast7"];
+  for (var i = 0; i < ids.length; i++) { try { O(ids[i]).style.display = on ? "" : "none"; } catch (e) {} }
+  O("radarPanel").style.display = on ? "none" : "block";
+}
+
+// Big radar: same sources and loop as the docked radar, in a larger box (wider area at the same zoom).
+function showRadarPanel(pw) {
+  showHourlyParts(false);
+  var rs = parseFloat(size); if (isNaN(rs) || rs < 1) rs = 1; if (rs > 2) rs = 2;
+  var W = Math.round(390 * rs), H = Math.round(390 * rs);
+  var box = O("radarBig");
+  box.style.width = W + "px"; box.style.height = H + "px";
+  document.body.style.width = (W + 20) + "px";
+  document.body.style.height = (H + Math.round(80 * rs)) + "px";
+  document.body.style.backgroundColor = "#000000";
+  document.body.style.color = "#ffffff";
+  document.body.style.fontFamily = "Segoe UI";
+  document.body.style.fontSize = Math.round(11 * rs) + "px";
+  O("radarTitle").style.fontSize = Math.round(13 * rs) + "px";
+  O("radarTime").style.fontSize = Math.round(13 * rs) + "px";
+  var city = "";
+  try { city = pw.document.getElementById("cityName").innerHTML; } catch (eC) {}
+  O("radarTitle").innerHTML = "Radar" + (city ? " - " + city : "");
+  var lat = pw.radarLat, lon = pw.radarLon;
+  if (lat == null || isNaN(lat) || lon == null || isNaN(lon)) {
+    box.innerHTML = "<div style='padding:8px;color:#FFF62A'>Radar is not available yet. Wait for weather to finish loading, then click the radar again.</div>";
+    O("radarTime").innerHTML = ""; O("radarCredit").innerHTML = ""; O("radarBar").innerHTML = "";
+    return;
+  }
+  if (pw.radarHttpsOk !== null && pw.radarHttpsOk !== undefined) radarHttpsOk = pw.radarHttpsOk;
+  var z = parseInt(pw.radarZoom, 10); if (isNaN(z) || z < 4 || z > 9) z = 7;
+  if (!flyRadar) flyRadar = new RadarView("f", {});
+  flyRadar.o = {
+    box: box, label: O("radarTime"), bar: O("radarBar"), W: W, H: H, z: z, lat: lat, lon: lon,
+    source: pw.radarSource, place: pw.wName || "", loop: (pw.radarLoop == "1"), key: pw.apiKey, shiftMs: pw.locShiftMs || 0,
+    fmt: function (dt) { return pw.fmtClock(dt); }, color: "#87CEFA", tag: "Radar", dot: 4, barH: Math.round(10 * rs),
+    onpick: function (pick, https) {
+      var past = (pick == "rainviewer" || pick == "eccc" || pick == "owm") ? "<br>No radar forecast for this source (past radar only)." : "";
+      O("radarCredit").innerHTML = "Radar: " + radarSourceName(pick) + "<br>" + radarMapCredit(https, lat, lon) + past;
+    }
+  };
+  flyRadar.draw();
 }
