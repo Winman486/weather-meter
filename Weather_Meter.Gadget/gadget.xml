@@ -2,13 +2,13 @@
 <gadget>
 	<name>Weather Meter</name>
 	<namespace>AddGadgets</namespace>
-	<version>1.9</version>
+	<version>1.9.1</version>
 	<author name="AddGadgets">
 		<info url="http://addgadgets.com" />
 		<logo src="icon.png" />
 	</author>
 	<copyright>© 2007-2013 AddGadgets.com. Updated by Winman486.</copyright>
-	<description>Weather Meter 1.9 for Vista/7 Sidebar (IE7). Originally by Chaw Keat / AddGadgets.com. Updated by Winman486. Weather icons © 2003 Stardock Corporation. Original 1.7 layout. OpenWeatherMap 2.5 default, plus wttr.in and One Call 3.0.</description>
+	<description>Weather Meter 1.9.1 for Vista/7 Sidebar (IE7). Originally by Chaw Keat / AddGadgets.com. Updated by Winman486. Weather icons © 2003 Stardock Corporation. Original 1.7 layout. OpenWeatherMap 2.5 default, plus wttr.in and One Call 3.0.</description>
 	<icons>
 		<icon height="100" width="100" src="icon.png" />
 	</icons>

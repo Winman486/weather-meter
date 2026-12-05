@@ -1,4 +1,4 @@
-# Weather Meter 1.9
+# Weather Meter 1.9.1
 
 Vista / Windows 7 Sidebar gadget. Current weather, forecast flyout, sun/moon, original 1.7 look.
 
@@ -7,6 +7,15 @@ Vista / Windows 7 Sidebar gadget. Current weather, forecast flyout, sun/moon, or
 **This fix:** written with **AI (Grok in Cursor)** in 2026 for Winman486. The old weather servers are dead; this talks to live ones instead.
 
 ![Weather Meter on Windows Vista](screenshot.png)
+
+## What's new in 1.9.1
+
+- **Radar view** with worldwide sources, a looping past hour + next hour, and a big radar flyout ([Radar view](#radar-view))
+- **NOAA / NWS** weather source for the US: free, no key, true hourly forecast
+- Moonrise, moonset and moon phase from the **US Naval Observatory** for every source (calculated if it can't be reached); the moon phase name was about 8 days off and is fixed
+- **HTTPS** wherever each server allows it, with `Enable-TLS12.reg` / `.cmd`; on Vista with Second System, Sidebar gets modern TLS; Windows 7 keeps its own
+- Radar zoom: **Close** zooms in much further (town names show), new **Very close**
+- "Hi: 56° Lo: 43°" spacing
 
 ## Fixes
 
@@ -23,6 +32,7 @@ Display → View → **Temperature + radar** shows the temperature and icon on t
 - Click the radar for a big radar flyout, the same way clicking the icon opens the hourly forecast. It runs the same loop with a glass progress bar, the source and the map credits.
 - **Radar loop** (Display tab) plays the past hour, pauses on now, then plays the next hour's forecast where the source has one (yellow label, amber bar). **Current only** shows a single frame.
 - Times are shown in the location's own time zone, so an overseas city shows its local radar time.
+- **Radar zoom** (Display tab): Region, Wide, Medium, Close and Very close. Sources that don't serve close-up images (RainViewer stops at Medium) are enlarged to fit the map.
 
 ### Radar sources
 
@@ -102,11 +112,13 @@ On a stock Vista, the gadget handles this by itself: the radar map stays on the 
 
 ## Install
 
-Double-click `Weather_Meter_1.9.gadget`, or copy `Weather_Meter.Gadget` into:
+Double-click `Weather_Meter_1.9.1.gadget`, or copy `Weather_Meter.Gadget` into:
 
 `%LOCALAPPDATA%\Microsoft\Windows Sidebar\Gadgets\`
 
 Remove any older Weather Meter from the Sidebar first.
+
+To center the weather and radar on an exact spot, type its latitude and longitude in Options → Search Location, for example `38.3708, -97.6642`.
 
 Hover the gadget for the X / wrench. OpenWeatherMap 2.5 needs a [free key](https://openweathermap.org/api). Leave the key blank to use wttr.in.
 

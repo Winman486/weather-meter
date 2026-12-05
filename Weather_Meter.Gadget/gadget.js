@@ -690,7 +690,7 @@ function httpGetPlain(url, cb) {
   }, 8000);
   try {
     x.open("GET", url, true);
-    try { x.setRequestHeader("User-Agent", "WeatherMeter/1.9 (Windows Sidebar)"); } catch (eUa) {}
+    try { x.setRequestHeader("User-Agent", "WeatherMeter/1.9.1 (Windows Sidebar)"); } catch (eUa) {}
     x.onreadystatechange = function () {
       if (x.readyState != 4 || done) return;
       done = true;

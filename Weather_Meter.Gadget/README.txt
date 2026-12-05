@@ -1,8 +1,20 @@
-Weather Meter 1.9 (Vista / Windows 7 Sidebar)
+Weather Meter 1.9.1 (Vista / Windows 7 Sidebar)
 ==================================================
 
 Originally designed and written by Chaw Keat, AddGadgets.com
 (Weather Meter 1.7). Updated by Winman486.
+
+What's new in 1.9.1:
+  - Radar view (worldwide sources, past hour + next hour loop, big
+    radar flyout)
+  - NOAA / NWS weather source for the US (free, no key, hourly)
+  - Moon times and phase from the US Naval Observatory for every source
+    (calculated if it can't be reached); moon phase name fixed
+  - HTTPS wherever each server allows it (Enable-TLS12.reg / .cmd);
+    Second System's modern TLS for Sidebar on Vista, Windows 7 keeps
+    its own
+  - Radar zoom: Close zooms in further, new Very close
+  - "Hi: 56 Lo: 43" spacing
 
 This build restores the original 1.7 gadget face, Sidebar wrench, and
 settings tabs. Facebook / Twitter / PayPal donate chrome is removed.
@@ -11,12 +23,15 @@ The gadget is locked to IE7 document mode (IE=EmulateIE7). That is
 what Vista Sidebar used in 2013. IE9 mode breaks g:background, VML,
 and the Sidebar wrench, so it is not used.
 
-Install: double-click Weather_Meter_1.9.gadget, or copy the
+Install: double-click Weather_Meter_1.9.1.gadget, or copy the
 Weather_Meter.Gadget folder into:
   %LOCALAPPDATA%\Microsoft\Windows Sidebar\Gadgets\
 
 If an older Weather Meter is already on the Sidebar, remove it first,
-then add 1.9.
+then add 1.9.1.
+
+Exact spot: type latitude and longitude in Options -> Search Location,
+for example 38.3708, -97.6642.
 
 Settings: hover the gadget. The Sidebar draws the era chrome on the
 side — close (X) and the wrench. Right-click → Options is the same
@@ -46,7 +61,8 @@ opening Settings; it sits in its own strip and covers nothing. Click the
 radar for a big radar flyout, like the hourly forecast flyout. Radar
 loop (Display tab) plays the past hour, pauses on now, then the next
 hour's forecast where the source has one (yellow label). Times are the
-location's local time.
+location's local time. Radar zoom (Display tab): Region, Wide, Medium,
+Close, Very close; RainViewer stops at Medium and is enlarged to fit.
 
 Radar source (Display tab). Auto picks by the location's country, then
 by map position:
