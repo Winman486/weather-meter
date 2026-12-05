@@ -4,7 +4,7 @@ Vista / Windows 7 Sidebar gadget. Current weather, forecast flyout, sun/moon, or
 
 **Original app:** Weather Meter 1.7 by **Chaw Keat / [AddGadgets.com](http://addgadgets.com)** (2007–2013).
 
-**This fix:** written with **AI (Grok in Cursor)** in 2026 for Winman486. The old weather servers are dead; this talks to live ones instead.
+**This fix:** written with **AI** in 2026 for Winman486. The old weather servers are dead; this talks to live ones instead.
 
 ![Weather Meter on Windows Vista](screenshot.png)
 
